@@ -42,9 +42,9 @@
     ],
     "config": [],
     "tests": {
-        "unit": 0,
-        "integration": 0,
-        "functional": 5
+        "unit": 5,
+        "integration": 26,
+        "functional": 10
     },
     "module_name": "Loki_QuoteAddressExtendedExample",
     "composer_name": "loki-checkout/magento2-quote-address-extended-example",
@@ -60,6 +60,7 @@
         "LokiCheckout_Core",
         "Loki_FieldComponents",
         "Loki_QuoteAddressExtended",
+        "Magento_Customer",
         "Magento_Email",
         "Magento_Sales",
         "Magento_Store"
