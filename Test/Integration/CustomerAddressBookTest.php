@@ -261,7 +261,7 @@ class CustomerAddressBookTest extends TestCase
                 $profiler->setEnabled($enabled);
                 $selects = array_filter(
                     $queries,
-                    static fn ($query): bool => str_starts_with(ltrim($query->getQuery()), 'SELECT')
+                    static fn ($query): bool => str_starts_with(ltrim($query->getQuery(), " \f\n\r\t\v\x00"), 'SELECT')
                 );
                 self::assertCount(1, $selects, 'Overview must batch values without per-address ownership reads.');
                 self::assertStringContainsString(
