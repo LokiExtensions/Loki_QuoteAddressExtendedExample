@@ -44,7 +44,7 @@
     "tests": {
         "unit": 5,
         "integration": 27,
-        "functional": 38
+        "functional": 10
     },
     "module_name": "Loki_QuoteAddressExtendedExample",
     "composer_name": "loki-checkout/magento2-quote-address-extended-example",
@@ -68,6 +68,8 @@
     "phpcs_severity": "1",
     "phpstan_level": "9",
     "components": [
-        "loki-checkout.customer.example_address_field"
+        "loki-checkout.billing.address.select",
+        "loki-checkout.customer.example_address_field",
+        "loki-checkout.shipping.address.select"
     ]
 }
