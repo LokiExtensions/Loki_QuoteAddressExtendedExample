@@ -1,6 +1,6 @@
 {
     "name": "loki-checkout/magento2-quote-address-extended-example",
-    "version": "0.0.1",
+    "version": "1.0.0",
     "description": "Example of adding a column to the loki_quote_address_extended table and showing it in checkout, emails and backend",
     "keywords": [
         "loki-checkout",
