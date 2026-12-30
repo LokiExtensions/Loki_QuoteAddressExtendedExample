@@ -1,111 +1,104 @@
-import {Field, PaymentMethod, PlaceOrderButton, ShippingMethod, SuccessPage} from '@loki-checkout/checkout-objects';
 import {setupCheckout} from '@loki/setup-checkout';
-import {test, expect} from '@loki/test';
-import merge from '@loki/util/merge';
+import {test, expect as baseExpect} from '@loki/test';
 import type {Page} from '@playwright/test';
-import moduleConfig, {FIELD_ID, FIELD_LABEL, themes, withTheme} from './config/config';
+import moduleConfig, {cartTypes, FIELD_LABEL, themes, withCart, withTheme} from './config/config';
+import {placeOrder} from './helpers/checkout';
 
-const adminConfig = merge(moduleConfig, {
-    config: {
-        'admin/security/use_form_key': 0,
-    }
-});
-
-const addressFields = {
-    'customer.email': 'quote-address-extended@example.com',
-    'shipping.firstname': 'Jane',
-    'shipping.lastname': 'Doe',
-    'shipping.street0': 'Amalialaan',
-    'shipping.street1': '126',
-    'shipping.postcode': '1234 AB',
-    'shipping.city': 'Baarn',
-    'shipping.telephone': '0123456789',
-};
-
-const getAdminCredentials = () => ({
-    username: process.env.MAGENTO_ADMIN_USER || process.env.ADMIN_USER || 'admin@loki-checkout.com',
-    password: process.env.MAGENTO_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'P@ssw0rd1234',
-});
-
-async function placeOrder(page: Page, value: string): Promise<string> {
-    for (const [fieldName, fieldValue] of Object.entries(addressFields)) {
-        await new Field(page, fieldName).fill(fieldValue);
-    }
-
-    await new Field(page, FIELD_ID).fill(value);
-    await new ShippingMethod(page, 'flatrate_flatrate').select();
-    await new PaymentMethod(page, 'checkmo').select();
-    await new PlaceOrderButton(page).click();
-
-    const successPage = new SuccessPage(page);
-    await successPage.expectToBeLoaded();
-
-    const bodyText = await page.locator('body').innerText();
-    const match = bodyText.match(/order #(?: is)?:?\s*([A-Za-z0-9-]+?)\.?(?:\s|$)/i);
-    expect(match, 'Order number on success page').not.toBeNull();
-
-    return match[1];
-}
+const expect = baseExpect.configure({timeout: 60000});
 
 async function loginAdmin(page: Page) {
-    const {username, password} = getAdminCredentials();
-
     await page.goto('/admin');
-    await page.locator('#username').fill(username);
-    await page.locator('#login').fill(password);
+    await page.locator('#username').fill(process.env.MAGENTO_ADMIN_USER || process.env.ADMIN_USER || 'admin@loki-checkout.com');
+    await page.locator('#login').fill(process.env.MAGENTO_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'P@ssw0rd1234');
     await page.locator('.action-login').click();
-    await page.waitForLoadState('domcontentloaded');
-
-    test.skip(/\/tfa\//.test(page.url()), 'Two-factor authentication is enabled for the Magento Admin');
     await expect(page.locator('.page-title')).toBeVisible();
+    await expect(page).not.toHaveURL(/\/tfa\//);
 }
 
-async function getOrderId(page: Page, incrementId: string): Promise<number> {
-    const tokenResponse = await page.request.post('/rest/V1/integration/admin/token', {
-        data: getAdminCredentials(),
-    });
-    expect(tokenResponse.ok(), 'Admin token: ' + await tokenResponse.text()).toBeTruthy();
-    const token = await tokenResponse.json();
-
-    const ordersResponse = await page.request.get('/rest/V1/orders', {
-        headers: {Authorization: 'Bearer ' + token},
-        params: {
-            'searchCriteria[filterGroups][0][filters][0][field]': 'increment_id',
-            'searchCriteria[filterGroups][0][filters][0][value]': incrementId,
-        },
-    });
-    expect(ordersResponse.ok(), 'Orders: ' + await ordersResponse.text()).toBeTruthy();
-
-    const orders = await ordersResponse.json();
-    expect(orders.items).toHaveLength(1);
-
-    return orders.items[0].entity_id;
+async function clickAdminButton(page: Page, name: string) {
+    await page.waitForLoadState('networkidle');
+    const button = page.getByRole('button', {name, exact: true});
+    await expect(button).toBeEnabled();
+    await button.click();
 }
 
 async function openAdminOrder(page: Page, incrementId: string) {
-    const orderId = await getOrderId(page, incrementId);
-
-    await page.goto('/admin/sales/order/view/order_id/' + orderId + '/');
+    const ordersLink = page.locator('a[href*="/sales/order/index/"]');
+    await expect(ordersLink).toHaveAttribute('href', /\/key\/[^/]+\//);
+    await page.goto((await ordersLink.getAttribute('href'))!);
+    await page.getByRole('button', {name: /Filters$/}).click();
+    await page.locator('input[name="increment_id"]').fill(incrementId);
+    await clickAdminButton(page, 'Apply Filters');
+    const row = page.locator('tbody tr').filter({has: page.getByText(incrementId, {exact: true})});
+    await expect(row).toHaveCount(1);
+    await row.getByRole('link', {name: 'View', exact: true}).click();
     await expect(page.locator('.page-title')).toContainText(incrementId);
+    await expect(page).toHaveURL(/\/key\/[^/]+\//);
 }
 
-test.describe('Example address field in admin order view', () => {
+async function expectExampleValue(page: Page, value: string) {
+    const row = page.locator('tr', {has: page.locator('th', {hasText: FIELD_LABEL})});
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('td')).toHaveText(value);
+}
+
+test.describe('Example address field in admin sales documents', () => {
     for (const theme of themes) {
-        test(`should show the value on the admin order view (${theme.name})`, async ({page, context}) => {
-            test.setTimeout(120000);
+        for (const cartType of cartTypes) {
+            test(`should edit the order address and show the value on invoice${cartType === 'physical' ? ', shipment' : ''} and credit memo views (${theme.name} ${cartType})`, async ({page, context}) => {
+                test.setTimeout(240000);
+                await setupCheckout(page, context, withCart(withTheme(moduleConfig, theme), cartType));
+                const original = `Original ${theme.name} ${cartType}`;
+                const updated = `Edited ${theme.name} ${cartType}`;
+                const incrementId = await placeOrder(page, cartType, original);
+                if (!incrementId) {
+                    return;
+                }
+                page.setCatchErrors(false);
+                await loginAdmin(page);
+                await openAdminOrder(page, incrementId);
+                await expectExampleValue(page, original);
+                const orderUrl = page.url();
 
-            await setupCheckout(page, context, withTheme(adminConfig, theme));
+                const address = page.locator(cartType === 'virtual' ? '.order-billing-address' : '.order-shipping-address');
+                await address.getByRole('link', {name: 'Edit', exact: true}).click();
+                await expect(page.locator('input[name="form_key"]').first()).not.toHaveValue('');
+                await page.locator('[name="loki_quote_address_extended[example_address_field]"]').fill(updated);
+                await clickAdminButton(page, 'Save Order Address');
+                await expect(page.locator('.message-success')).toBeVisible();
+                await page.goto(orderUrl);
+                await expectExampleValue(page, updated);
+                await page.reload();
+                await expectExampleValue(page, updated);
 
-            const value = 'Admin value ' + theme.name;
-            const incrementId = await placeOrder(page, value);
+                await clickAdminButton(page, 'Invoice');
+                await clickAdminButton(page, 'Submit Invoice');
+                await expect(page.locator('.message-success')).toBeVisible();
+                await page.goto(orderUrl);
+                await page.getByRole('link', {name: 'Invoices', exact: true}).click();
+                await page.locator('#sales_order_view_tabs_order_invoices_content').getByRole('link', {name: 'View', exact: true}).click();
+                await expectExampleValue(page, updated);
 
-            page.setCatchErrors(false);
-            await loginAdmin(page);
-            await openAdminOrder(page, incrementId);
+                if (cartType === 'physical') {
+                    await page.goto(orderUrl);
+                    await clickAdminButton(page, 'Ship');
+                    await clickAdminButton(page, 'Submit Shipment');
+                    await expect(page.locator('.message-success')).toBeVisible();
+                    await page.goto(orderUrl);
+                    await page.getByRole('link', {name: 'Shipments', exact: true}).click();
+                    await page.locator('#sales_order_view_tabs_order_shipments_content').getByRole('link', {name: 'View', exact: true}).click();
+                    await expectExampleValue(page, updated);
+                }
 
-            const row = page.locator('tr', {has: page.locator('th', {hasText: FIELD_LABEL})});
-            await expect(row).toHaveCount(1);
-            await expect(row.locator('td')).toHaveText(value);
-        });
+                await page.goto(orderUrl);
+                await clickAdminButton(page, 'Credit Memo');
+                await clickAdminButton(page, 'Refund Offline');
+                await expect(page.locator('.message-success')).toBeVisible();
+                await page.goto(orderUrl);
+                await page.getByRole('link', {name: 'Credit Memos', exact: true}).click();
+                await page.locator('#sales_order_view_tabs_order_creditmemos_content').getByRole('link', {name: 'View', exact: true}).click();
+                await expectExampleValue(page, updated);
+            });
+        }
     }
 });

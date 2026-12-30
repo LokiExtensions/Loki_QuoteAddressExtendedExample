@@ -17,6 +17,18 @@ export const withTheme = (config: any, theme: Theme) => merge(config, {theme: th
 export const FIELD_ID = 'loki-checkout-customer-example-address-field-field';
 export const PREVIEW_ID = 'loki-checkout-sidebar-preview-quote-details';
 export const FIELD_LABEL = 'Example address field';
+export const cartTypes = ['physical', 'virtual'] as const;
+export type CartType = typeof cartTypes[number];
+
+export const withCart = (config: any, cartType: CartType) => merge(config, {
+    sku: `quote-address-example-${cartType}`,
+    product: {
+        sku: `quote-address-example-${cartType}`,
+        name: `Example ${cartType} product`,
+        type_id: cartType === 'virtual' ? 'virtual' : 'simple',
+        price: 25,
+    },
+});
 
 export default merge(coreConfig, {
     modules: [
