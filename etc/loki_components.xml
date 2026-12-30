@@ -4,4 +4,12 @@
     <component
         name="loki-checkout.customer.example_address_field"
         group="quoteAddressExtendedFields"/>
+    <component name="loki-checkout.shipping.address.select">
+        <target name="loki-checkout.customer.example_address_field"/>
+        <target name="loki-checkout.sidebar.preview.quote_details"/>
+    </component>
+    <component name="loki-checkout.billing.address.select">
+        <target name="loki-checkout.customer.example_address_field"/>
+        <target name="loki-checkout.sidebar.preview.quote_details"/>
+    </component>
 </components>
