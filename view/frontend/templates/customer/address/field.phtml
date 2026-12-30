@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+use Loki\QuoteAddressExtendedExample\ViewModel\CustomerAddressField;
+use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
+
+/** @var Template $block */
+/** @var Escaper $escaper */
+/** @var CustomerAddressField $viewModel */
+$viewModel = $block->getData('view_model');
+?>
+<?php if ($viewModel->isEnabled()): ?>
+    <div class="field mb-6">
+        <label class="label" for="example_address_field">
+            <span><?= $escaper->escapeHtml(__('Example address field')) ?></span>
+        </label>
+        <div class="control">
+            <input type="text"
+                   class="input-text form-input"
+                   id="example_address_field"
+                   name="example_address_field"
+                   form="form-validate"
+                   maxlength="255"
+                   value="<?= $escaper->escapeHtmlAttr($viewModel->getFormValue()) ?>">
+        </div>
+    </div>
+<?php endif; ?>

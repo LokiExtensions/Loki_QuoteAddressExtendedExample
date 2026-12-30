@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+use Loki\QuoteAddressExtendedExample\ViewModel\CustomerAddressField;
+use Magento\Customer\Block\Address\Book;
+use Magento\Customer\Block\Address\Grid;
+use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
+
+/** @var Template $block */
+/** @var Escaper $escaper */
+/** @var CustomerAddressField $viewModel */
+$viewModel = $block->getData('view_model');
+$grid = $block->getLayout()->getBlock('address_grid');
+$book = $block->getLayout()->getBlock('address_book');
+?>
+<?php if ($viewModel->isEnabled() && $grid instanceof Grid && $book instanceof Book): ?>
+    <section class="block mt-6" aria-labelledby="example-address-values-title">
+        <h2 id="example-address-values-title" class="block-title text-xl">
+            <?= $escaper->escapeHtml(__('Example address field')) ?>
+        </h2>
+        <dl>
+            <?php foreach ($viewModel->getOverviewRows($grid, $book) as $id => $row): ?>
+                <dt>
+                    <a href="<?= $escaper->escapeUrl($block->getUrl('customer/address/edit', [
+                        'id' => $id,
+                    ])) ?>">
+                        <?= $escaper->escapeHtml(
+                            implode(', ', $row['address']->getStreet()) . ', ' . $row['address']->getCity()
+                        ) ?>
+                    </a>
+                </dt>
+                <dd data-example-address-id="<?= (int)$id ?>">
+                    <?= $escaper->escapeHtml($row['value']) ?>
+                </dd>
+            <?php endforeach; ?>
+        </dl>
+    </section>
+<?php endif; ?>
