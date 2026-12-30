@@ -43,8 +43,8 @@
     "config": [],
     "tests": {
         "unit": 5,
-        "integration": 26,
-        "functional": 10
+        "integration": 27,
+        "functional": 38
     },
     "module_name": "Loki_QuoteAddressExtendedExample",
     "composer_name": "loki-checkout/magento2-quote-address-extended-example",
